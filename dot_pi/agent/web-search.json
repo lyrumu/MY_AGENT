@@ -1,5 +1,10 @@
 {
   "tavilyApiKey": "!security find-generic-password -a \"$USER\" -ws 'tavily-api-key'",
-  "provider": "tavily",
-  "workflow": "auto-summary"
+  "firecrawlBaseUrl": "https://api.firecrawl.dev",
+  "firecrawlApiKey": "!security find-generic-password -a \"$USER\" -ws 'firecrawl-api-key'",
+  "workflow": "auto-summary",
+  "searchRouting": {
+    "providers": ["tavily", "firecrawl"],
+    "fallbackOn": ["quota"]
+  }
 }

@@ -1,10 +1,11 @@
 {
   "strictLineBreaks": true,
   "propertiesInDocument": "source",
-  "newFileLocation": "current",
-  "attachmentFolderPath": "./assets",
+  "newFileLocation": "folder",
+  "attachmentFolderPath": "assets",
   "alwaysUpdateLinks": true,
   "showUnsupportedFiles": true,
-  "newLinkFormat": "relative",
-  "promptDelete": false
+  "newLinkFormat": "absolute",
+  "promptDelete": false,
+  "newFileFolderPath": "00-Inbox"
 }

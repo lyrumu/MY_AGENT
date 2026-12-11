@@ -1,0 +1,30 @@
+#!/bin/sh
+# Cloudflare CLI wrapper: 任意进程（含 agent 非交互 shell）都能取到钥匙串 token。
+# 不把密钥写入 shell 配置，也不打印密钥。已设置的 CLOUDFLARE_API_TOKEN 优先。
+
+set +x
+
+name=$(basename "$0")
+real="/opt/homebrew/bin/${name}"
+if [ ! -x "$real" ]; then
+	printf 'cf: 找不到 %s\n' "$real" >&2
+	exit 1
+fi
+
+if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+	if ! CLOUDFLARE_API_TOKEN=$(/usr/bin/security find-generic-password -a "${USER}" -s "cloudflare-account" -w); then
+		printf 'cf: 无法从钥匙串读取服务名 cloudflare-account（账号 %s）\n' "${USER}" >&2
+		exit 1
+	fi
+	if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+		printf 'cf: 钥匙串条目 cloudflare-account 为空\n' >&2
+		exit 1
+	fi
+	export CLOUDFLARE_API_TOKEN
+fi
+
+if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+	export CLOUDFLARE_ACCOUNT_ID="f5516942c0346cf930ac38c877efe23c"
+fi
+
+exec "$real" "$@"

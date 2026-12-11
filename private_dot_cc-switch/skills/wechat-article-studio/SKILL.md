@@ -12,6 +12,7 @@ description: Write, edit, review, and lay out WeChat public account long article
 - 写**公众号贴图** → 读 [贴图专项规范](references/image-post.md)
 - 交稿前**内容自检** → 读 [内容与痛点复核](references/editorial-review.md)
 - 长文进**秀米排版** → 读 [编辑器与秀米实操手册](references/editor-workflow.md)
+- 做**交互卡片/SVG动效** → 读 [微信公众号交互组件与动效实操指南](references/interactive-ui.md)
 
 ## 起稿准备与 SEO
 
