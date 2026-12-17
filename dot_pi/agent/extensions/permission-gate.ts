@@ -1,8 +1,9 @@
 /**
  * Permission Gate Extension
  *
- * Prompts for confirmation before running potentially dangerous bash commands.
- * Patterns checked: rm -rf, sudo, chmod/chown 777
+ * 规则溯源：由 ~/.pi/agent/APPEND_SYSTEM.md 原规则转化而来
+ *   - 「不要污染系统环境」→ 拦截全局 Python/JS/Homebrew 包安装、launchctl 服务修改及 bash 写入敏感配置
+ *   - 叠加原有高危删除/提权命令（rm -rf、sudo、chmod/chown 777）弹窗确认
  */
 
 import type { ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
@@ -64,24 +65,49 @@ function enableEditorSlotLayout(tui: unknown) {
 }
 
 export default function (pi: ExtensionAPI) {
-	const dangerousPatterns = [/\brm\s+(-rf?|--recursive)/i, /\bsudo\b/i, /\b(chmod|chown)\b.*777/i];
+	const guardedRules: Array<{ label: string; match: (cmd: string) => boolean }> = [
+		{
+			label: "高危删除/提权",
+			match: (c) => /\brm\s+(-rf?|--recursive)/i.test(c) || /\bsudo\b/i.test(c) || /\b(chmod|chown)\b.*777/i.test(c),
+		},
+		{
+			label: "全局 Python 包安装（未检测到虚拟环境）",
+			match: (c) =>
+				/\b(pip3?|python3?\s+-m\s+pip)\s+install\b/i.test(c) &&
+				!/(\.?venv|virtualenv|conda|uv\s+(run|pip)|VIRTUAL_ENV)/i.test(c),
+		},
+		{
+			label: "全局 JS/系统包或常驻服务修改",
+			match: (c) =>
+				/\b(npm|pnpm|bun)\s+(i|install|add)\b[^\n]*(\s-g\b|--global\b)/i.test(c) ||
+				/\byarn\s+global\s+add\b/i.test(c) ||
+				/\bbrew\s+(install|uninstall|reinstall|upgrade|cask)\b/i.test(c) ||
+				/\blaunchctl\s+(load|unload|bootstrap|bootout)\b/i.test(c),
+		},
+		{
+			label: "经 bash 写入本机敏感配置",
+			match: (c) => /(>>?|tee\s|sed\s+-i|mv\s|cp\s)[^\n]*(~\/\.zshrc|\.local\/share\/chezmoi|\/etc\/)/i.test(c),
+		},
+	];
 
 	pi.on("tool_call", async (event, ctx) => {
 		if (event.toolName !== "bash") return undefined;
 
-		const command = event.input.command as string;
-		const isDangerous = dangerousPatterns.some((p) => p.test(command));
+		const input = event.input as Record<string, unknown> | undefined;
+		const command = String(input?.command ?? "");
+		const hit = guardedRules.find((r) => r.match(command));
 
-		if (isDangerous) {
+		if (hit) {
 			if (!ctx.hasUI) {
 				// In non-interactive mode, block by default
-				return { block: true, reason: "Dangerous command blocked (no UI for confirmation)" };
+				return { block: true, reason: `Blocked (${hit.label}): no UI for confirmation` };
 			}
 
+			const title = `⚠️ Dangerous command [${hit.label}]`;
 			const choice =
 				ctx.mode === "tui"
-					? await showPermissionReview(command, ctx.ui)
-					: await ctx.ui.select(`⚠️ Dangerous command:\n\n  ${command}\n\nAllow?`, ["Yes", "No"]);
+					? await showPermissionReview(command, title, ctx.ui)
+					: await ctx.ui.select(`${title}:\n\n  ${command}\n\nAllow?`, ["Yes", "No"]);
 
 			if (choice !== "Yes") {
 				return { block: true, reason: "Blocked by user" };
@@ -92,7 +118,7 @@ export default function (pi: ExtensionAPI) {
 	});
 }
 
-async function showPermissionReview(command: string, ui: ExtensionUIContext): Promise<PermissionChoice> {
+async function showPermissionReview(command: string, title: string, ui: ExtensionUIContext): Promise<PermissionChoice> {
 	return ui.custom<PermissionChoice>(
 		(tui, theme, _keybindings, done) => {
 			enableEditorSlotLayout(tui);
@@ -218,7 +244,7 @@ async function showPermissionReview(command: string, ui: ExtensionUIContext): Pr
 					}
 				};
 
-				addWrappedWithPrefix(" ", theme.fg("warning", theme.bold("⚠️ Dangerous command")));
+				addWrappedWithPrefix(" ", theme.fg("warning", theme.bold(title)));
 				bodyLines.push("");
 				addWrappedWithPrefix("  ", theme.fg("text", command));
 				bodyLines.push("", theme.fg("muted", " Allow this command?"));
