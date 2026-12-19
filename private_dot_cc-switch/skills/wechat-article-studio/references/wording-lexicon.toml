@@ -1,0 +1,123 @@
+# 个人用词偏好词表（持续维护）
+#
+# 维护说明：
+# 1. 本词表由 scripts/check_draft.py 自动读取，用于拦截不符合个人语感或特定语境下不希望出现的词。
+# 2. 这是一份持续演进的词表：后续写稿或审稿时，只要发现某个词别扭、带 AI 味或不合习惯，直接在本文件末尾追加一条 [[rules]] 即可。
+# 3. 脚本只做只读检测并给出建议，不会自动替换正文；模型看到提示后需结合上下文改写，避免机械替换导致语义失真。
+# 4. 单处例外豁免：若某行因引用原文等原因确需保留某个词，可在该行末尾加 HTML 注释：
+#    <!-- allow:晒过 -->（多个词用逗号分隔，如 <!-- allow:晒过, 某词 -->）
+#
+# 字段说明（无需填写 id）：
+# - match    (必填): 要拦截的词或短语（默认按字面匹配；如需正则，加 regex = true）
+# - suggest  (选填): 建议替换词列表，例如 ["分享过"]
+# - reason   (选填): 简短说明语境或替换原因，帮助模型准确改写
+# - level    (选填): "error"（默认，硬拦截，退出码 1，必须改写或豁免）或 "warning"（仅提醒，不阻断）
+# - allow_in (选填): 全局白名单短语列表，命中这些固定搭配时自动跳过，避免误伤
+# - regex    (选填): true 表示将 match 按正则表达式解析，默认 false
+
+[[rules]]
+match = "晒过"
+suggest = ["分享过"]
+level = "error"
+allow_in = ["晒过太阳", "暴晒过", "被晒过"]
+reason = "表达展示或发过内容时不用「晒过」，改用「分享过」或按语境重写。"
+
+[[rules]]
+match = "规矩"
+suggest = ["规则"]
+level = "error"
+allow_in = ["规规矩矩"]
+reason = "表达规范、约束或 Agent 配置（如 AI agents 规则）时不用「规矩」，统一改用「规则」。"
+
+[[rules]]
+match = "最优解"
+level = "error"
+reason = "不做无统一对比依据的强断言，改为具体适用场景与取舍判断。"
+
+[[rules]]
+match = "顺手"
+suggest = ["关注一下", "很好用", "（直接删除）"]
+level = "warning"
+reason = "「顺手扫一眼 / 顺手好用 / 顺手跑一遍」等表达多为冗余口头填充，按语境改为更平实的词或直接删去。"
+
+[[rules]]
+match = "瞎猜"
+level = "warning"
+reason = "表述偏口语化情绪词，直接陈述事实或删除即可。"
+
+[[rules]]
+match = "时代交替|接过[^，。！？\\n]{0,12}大旗"
+regex = true
+level = "warning"
+reason = "避免评论腔与宏大比喻，直接陈述事实或用平实口语起手。"
+
+[[rules]]
+match = "图一乐"
+level = "warning"
+reason = "玩梗语气够明显时不再用括号补白，直接删去。"
+
+[[rules]]
+match = "翻墙|梯子|科学上网"
+regex = true
+suggest = ["代理配置", "网络代理"]
+level = "error"
+reason = "公众号合规脱敏，代理与网络配置避开敏感词。"
+
+[[rules]]
+match = "白嫖"
+suggest = ["免费额度", "免费用"]
+level = "warning"
+reason = "降低敏感与标题党风险，按语境改为更平实的免费表述。"
+
+[[rules]]
+match = "绝杀|刚需|护城河"
+regex = true
+level = "error"
+reason = "不用推销与战报词，改回具体产品能力或对比事实。"
+
+[[rules]]
+match = "喂饱|静默休眠"
+regex = true
+level = "error"
+reason = "不用拟人动作词，改回组件、上下文或后台机制的技术本名。"
+
+[[rules]]
+match = "重点讲清楚(?:这)?[两三四五\\d]件事|本文结合[^，。！？\\n]{0,20}整理了"
+regex = true
+level = "error"
+reason = "去掉 AI 套话导语，直接进入正文主体。"
+
+[[rules]]
+match = "100%|永不|彻底|零副作用"
+regex = true
+level = "warning"
+reason = "核实是否有代码硬校验或实测依据，无依据则收窄绝对化表述。"
+
+[[rules]]
+match = "起手式"
+level = "error"
+reason = "AI 味套话词，直接删去或改用直白小标题。"
+
+[[rules]]
+match = "比想象中更"
+suggest = ["很", "更"]
+level = "warning"
+reason = "冗余铺垫词，直接给结论程度词（如「结论很直接」）。"
+
+[[rules]]
+match = "值得留意"
+level = "warning"
+reason = "句尾冗余提示词，前文已说明重点时可直接删去。"
+
+[[rules]]
+match = "稳妥起见|刻意"
+regex = true
+level = "warning"
+reason = "书面填充词，多数场景直接删去后句子更干脆。"
+
+[[rules]]
+match = "拉起"
+suggest = ["打开", "启动", "通过"]
+level = "warning"
+allow_in = ["拉起来"]
+reason = "研发黑话，面向读者时按语境改用「打开」「启动」或「通过」等大白话。"

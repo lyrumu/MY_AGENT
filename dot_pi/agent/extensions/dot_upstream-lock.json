@@ -1,0 +1,11 @@
+{
+  "piVersion": "1.10.0",
+  "updatedAt": "2026-12-18",
+  "files": {
+    "plan-mode/index.ts": "89d73196ee20a71c1e43fd4a75f1e2fc4c3e1a5942e3cd2853977d411545e190",
+    "plan-mode/utils.ts": "142458bf1fce6848b248987a183d2311096291bc0a8ea6141e31ff3ca050e48e",
+    "permission-gate.ts": "e32086ba9dd9b4ba0fd308b65241d9affa0b5ecd3f90ef7ea1b9f2b30cab8cc1",
+    "protected-paths.ts": "9ca66b1f3b1b9a61cc5ddc660f92cca2ea66c4264a1bdb6b00e0da5844399fe2",
+    "questionnaire.ts": "3f1f719d81152ff013f5d36a97cc3976388d43f2d89bff0f19827d3443d903e6"
+  }
+}

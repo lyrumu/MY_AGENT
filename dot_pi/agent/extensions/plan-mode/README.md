@@ -1,70 +1,20 @@
-# Plan Mode Extension
+# Custom Plan Mode Extension
 
-Read-only exploration mode for safe code analysis.
+融合 OpenCode、Claude Code 与 Pi 社区方案定制的个人 Plan Mode 扩展（**零新增斜杠命令**）。
 
-> **本地修改**（非上游原样）：快捷键已从上游的 `Ctrl+Alt+P` 改为 **`Alt+Tab`**（见 `index.ts:159`）。
-> 改回或换键只需改那一行的 `Key.alt("tab")`。上游原文件在
-> `~/.pi/agent/install/releases/<ver>/node_modules/@earendil-works/pi-coding-agent/examples/extensions/plan-mode/`。
+## 核心机制
 
-## Features
+- **严格只读护栏（M1）**：进入 Plan Mode 后禁用 `codemode`；`write`/`edit` 仅对项目内 `.pi/plans/*.md` 放行，其余路径硬拦截；`bash` 走逐段只读白名单（兼容 `bash-guards.ts` 首行 `#` 注释、`proxyon` 包装与 `2>&1` / `>/dev/null`）。
+- **独立计划文件（M2）**：计划保存在项目内 `.pi/plans/<YYYY-MM-DD>-<slug>.md`（自动加入本地 `.git/info/exclude`，不污染 `git status`）。
+- **显式提交工具（M3）**：模型写完计划文件后调用 `submit_plan` 工具停下等待审批，不依赖脆弱正则猜测计划。
+- **双轨执行 + `/new` 无缝新会话（M4）**：
+  - 选「当前会话执行」：直接恢复写权限开跑；
+  - 选「在 `/new` 新会话干净执行」：输入 `/new` 后自动在新会话载入该 `.pi/plans/*.md` 开跑，并**自动删除旧探索会话文件**。
+- **单键干净退出（M5）**：执行态或待执行态下按 `Alt+Tab`（或 `/plan`）直接清空状态回到正常模式，不再绕进只读模式；执行进度同步识别计划 `.md` 中的 `- [x]` 复选框及中英文完成标记。
+- **同模型思考档位自动管理（M6）**：进入 Plan Mode 时若当前思考档位低于 `high`，自动升至 `high`，退出或开始执行时恢复原档位；若原本已 `>= high` 或中途手动调过，则尊重用户选择不改动。
 
-- **Built-in write tools disabled**: Disables edit/write while preserving other active tools
-- **Bash allowlist**: Only read-only bash commands are allowed
-- **Plan extraction**: Extracts numbered steps from `Plan:` sections
-- **Progress tracking**: Widget shows completion status during execution
-- **[DONE:n] markers**: Explicit step completion tracking
-- **Session persistence**: State survives session resume
+## 命令与快捷键
 
-## Commands
-
-- `/plan` - Toggle plan mode
-- `/todos` - Show current plan progress
-- `Alt+Tab` - Toggle plan mode (shortcut)
-
-## Usage
-
-1. Enable plan mode with `/plan` or `--plan` flag
-2. Ask the agent to analyze code and create a plan
-3. The agent should output a numbered plan under a `Plan:` header:
-
-```
-Plan:
-1. First step description
-2. Second step description
-3. Third step description
-```
-
-4. Choose "Execute the plan" when prompted
-5. During execution, the agent marks steps complete with `[DONE:n]` tags
-6. Progress widget shows completion status
-
-## How It Works
-
-### Plan Mode (Read-Only)
-- Built-in edit/write tools disabled
-- Other active tools remain available
-- Bash commands filtered through allowlist
-- Agent creates a plan without making changes
-
-### Execution Mode
-- Full tool access restored
-- Agent executes steps in order
-- `[DONE:n]` markers track completion
-- Widget shows progress
-
-### Command Allowlist
-
-Safe commands (allowed):
-- File inspection: `cat`, `head`, `tail`, `less`, `more`
-- Search: `grep`, `find`, `rg`, `fd`
-- Directory: `ls`, `pwd`, `tree`
-- Git read: `git status`, `git log`, `git diff`, `git branch`
-- Package info: `npm list`, `npm outdated`, `yarn info`
-- System info: `uname`, `whoami`, `date`, `uptime`
-
-Blocked commands:
-- File modification: `rm`, `mv`, `cp`, `mkdir`, `touch`
-- Git write: `git add`, `git commit`, `git push`
-- Package install: `npm install`, `yarn add`, `pip install`
-- System: `sudo`, `kill`, `reboot`
-- Editors: `vim`, `nano`, `code`
+- `Alt+Tab` 或 `/plan`：进入/退出 Plan Mode，或在执行态时直接干净退出回正常模式
+- `/todos`：查看当前计划进度
+- `/new`（Pi 原生命令）：当选择了「新会话干净执行」时，输入 `/new` 自动载入计划并删旧探索会话

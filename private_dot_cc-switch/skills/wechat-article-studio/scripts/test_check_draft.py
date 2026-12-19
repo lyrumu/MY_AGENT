@@ -107,6 +107,106 @@ pi install npm:@lyrumu/pi-diff
             self.assertEqual(ok_run.returncode, 0)
             self.assertEqual(bad_run.returncode, 1)
 
+    def test_default_lexicon_catches_shaiguo_and_respects_allow_in(self) -> None:
+        text = (
+            "我之前晒过这套配置。\n"
+            "夏天被太阳晒过太阳之后，衣服干得很快。\n"
+            "被暴晒过的设备，我之前也晒过一次。\n"
+            "引用原话：他说他晒过配置。 <!-- allow:晒过 -->\n"
+            "行内代码`晒过`和[链接](https://example.com/晒过)不误报。\n"
+        )
+        result = self.check_text(text)
+        wording_findings = [f for f in result["findings"] if f["code"] == "wording-preference"]
+        self.assertEqual([f["line"] for f in wording_findings], [1, 3])
+        self.assertEqual(wording_findings[0]["level"], "error")
+        self.assertEqual(wording_findings[0]["matched"], "晒过")
+        self.assertEqual(wording_findings[0]["suggest"], ["分享过"])
+        self.assertNotIn("trailing-space", [f["code"] for f in result["findings"]])
+
+    def test_custom_lexicon_regex_warning_and_invalid_input(self) -> None:
+        script = Path(__file__).resolve().parent / "check_draft.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            lexicon = Path(tmp) / "custom.toml"
+            lexicon.write_text(
+                '[[rules]]\n'
+                'match = "晒(?:过|一下)"\n'
+                'regex = true\n'
+                'level = "warning"\n'
+                'suggest = ["分享过", "分享一下"]\n',
+                encoding="utf-8",
+            )
+            draft = Path(tmp) / "draft.md"
+            draft.write_text("今天来晒一下这个工具。\n", encoding="utf-8")
+
+            result = check_draft.check(draft, lexicon_path=lexicon)
+            self.assertEqual(len(result["findings"]), 1)
+            self.assertEqual(result["findings"][0]["level"], "warning")
+            self.assertEqual(result["findings"][0]["matched"], "晒一下")
+
+            run = subprocess.run(
+                [sys.executable, str(script), "--lexicon", str(lexicon), str(draft)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(run.returncode, 0)
+
+            bad_lexicon = Path(tmp) / "bad.toml"
+            bad_lexicon.write_text('[[rules]]\nmatch = ""\n', encoding="utf-8")
+            bad_run = subprocess.run(
+                [sys.executable, str(script), "--lexicon", str(bad_lexicon), str(draft)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(bad_run.returncode, 2)
+
+    def test_privacy_checks_in_body_and_code_fence(self) -> None:
+        text = (
+            "配置文件在`/Users/alice/project/app.json`里。\n"
+            "```bash\n"
+            "export HTTP_PROXY=http://127.0.0.1:7897\n"
+            "export API_KEY=sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz1234\n"
+            "export DEMO_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"
+            "```\n"
+            "示例路径`/Users/demo/app` <!-- allow:privacy -->\n"
+        )
+        result = self.check_text(text)
+        codes = [(f["code"], f["level"], f["line"]) for f in result["findings"]]
+        self.assertEqual(
+            codes,
+            [
+                ("privacy-local-path", "error", 1),
+                ("privacy-local-port", "warning", 3),
+                ("privacy-secret-token", "error", 4),
+            ],
+        )
+
+    def test_wide_table_warns_once_and_image_post_ref_bounds(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            post_dir = Path(tmp) / "image-posts" / "2026-12-18-demo"
+            images_dir = post_dir / "images"
+            images_dir.mkdir(parents=True)
+            (images_dir / "01-cover.jpg").write_bytes(b"jpg")
+            (images_dir / "02-detail.png").write_bytes(b"png")
+
+            draft = post_dir / "draft.md"
+            draft.write_text(
+                "看看对比（图2）和总结（图4）。\n\n"
+                "| 列1 | 列2 | 列3 | 列4 |\n"
+                "| --- | --- | --- | --- |\n"
+                "| A | B | C | D |\n"
+                "| E | F | G | H |\n",
+                encoding="utf-8",
+            )
+            result = check_draft.check(draft)
+            codes = [(f["code"], f["level"]) for f in result["findings"]]
+            self.assertEqual(
+                codes,
+                [
+                    ("wide-table", "warning"),
+                    ("missing-image-ref", "error"),
+                ],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
